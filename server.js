@@ -11,8 +11,13 @@ app.use(express.static("public"));
 io.on("connection", (socket) => {
   console.log("A user connected");
 
-  socket.on("message", (msg) => {
-    io.emit("message", msg);
+  socket.on("message", (data) => {
+    // server does NOT decrypt anything
+    io.emit("message", data);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("A user disconnected");
   });
 });
 

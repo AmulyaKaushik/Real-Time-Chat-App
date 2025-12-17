@@ -1,29 +1,85 @@
 <!DOCTYPE html>
 <html>
 <head>
-  <title>Chat</title>
+  <title>Encrypted Chat App</title>
 </head>
 <body>
-  <h1>Chat App</h1>
 
-  <div id="chat"></div>
+  <!-- LOGIN -->
+  <div id="login">
+    <h2>Enter your name</h2>
+    <input id="username" placeholder="Your name">
+    <button onclick="startChat()">Join Chat</button>
+  </div>
 
-  <input id="msg" autocomplete="off">
-  <button onclick="send()">Send</button>
+  <!-- CHAT -->
+  <div id="chatArea" style="display:none;">
+    <h2>Encrypted Chat Room</h2>
+    <div id="chat" style="border:1px solid black; height:200px; overflow:auto;"></div>
+
+    <input id="msg" autocomplete="off">
+    <button onclick="send()">Send</button>
+  </div>
 
   <script src="/socket.io/socket.io.js"></script>
   <script>
     const socket = io();
+    let username = "";
 
-    socket.on("message", text => {
-      document.getElementById("chat").innerHTML += "<div>" + text + "</div>";
-    });
+    // 🔐 SIMPLE ENCRYPTION (XOR + Base64)
+    const SECRET_KEY = "mysecretkey";
+
+    function encrypt(text) {
+      let result = "";
+      for (let i = 0; i < text.length; i++) {
+        result += String.fromCharCode(
+          text.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length)
+        );
+      }
+      return btoa(result);
+    }
+
+    function decrypt(text) {
+      const decoded = atob(text);
+      let result = "";
+      for (let i = 0; i < decoded.length; i++) {
+        result += String.fromCharCode(
+          decoded.charCodeAt(i) ^ SECRET_KEY.charCodeAt(i % SECRET_KEY.length)
+        );
+      }
+      return result;
+    }
+
+    function startChat() {
+      const input = document.getElementById("username").value;
+      if (!input) return alert("Enter a name");
+
+      username = input;
+      document.getElementById("login").style.display = "none";
+      document.getElementById("chatArea").style.display = "block";
+    }
 
     function send() {
       const text = document.getElementById("msg").value;
-      socket.emit("message", text);
+      if (!text) return;
+
+      const encryptedText = encrypt(text);
+
+      socket.emit("message", {
+        user: username,
+        text: encryptedText
+      });
+
       document.getElementById("msg").value = "";
     }
+
+    socket.on("message", (data) => {
+      const decryptedText = decrypt(data.text);
+      const div = document.createElement("div");
+      div.innerText = `${data.user}: ${decryptedText}`;
+      document.getElementById("chat").appendChild(div);
+    });
   </script>
+
 </body>
 </html>
